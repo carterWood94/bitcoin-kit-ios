@@ -1,4 +1,4 @@
-class BlockHelper: IBlockHelper {
+class BlockHelper: IBlockValidatorHelper {
     private let medianTimeSpan = 11
     private let storage: IStorage
 
@@ -6,8 +6,8 @@ class BlockHelper: IBlockHelper {
         self.storage = storage
     }
 
-    func previous(for block: Block, index: Int) -> Block? {
-        return previousWindow(for: block, count: index)?.first
+    func previous(for block: Block, count: Int) -> Block? {
+        return previousWindow(for: block, count: count)?.first
     }
 
     func previousWindow(for block: Block, count: Int) -> [Block]? {
