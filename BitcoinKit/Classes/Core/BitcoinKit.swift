@@ -42,6 +42,25 @@ public class BitcoinKit: AbstractKit {
 
         let bitcoinCoreBuilder = BitcoinCoreBuilder(minLogLevel: minLogLevel)
 
+        let difficultyEncoder = DifficultyEncoder()
+
+        let blockValidatorSet = BlockValidatorSet()
+        blockValidatorSet.add(blockValidator: ProofOfWorkValidator(difficultyEncoder: difficultyEncoder))
+
+        let blockValidatorChain = BlockValidatorChain()
+        let blockHelper = BlockValidatorHelper(storage: storage)
+
+        switch networkType {
+        case .mainNet:
+            blockValidatorChain.add(blockValidator: LegacyDifficultyAdjustmentValidator(encoder: difficultyEncoder, blockValidatorHelper: blockHelper, heightInterval: BitcoinCore.heightInterval, targetTimespan: BitcoinCore.heightInterval * BitcoinCore.targetSpacing, maxTargetBits: BitcoinCore.maxTargetBits))
+            blockValidatorChain.add(blockValidator: BitsValidator())
+        case .regTest, .testNet:
+            blockValidatorChain.add(blockValidator: LegacyDifficultyAdjustmentValidator(encoder: difficultyEncoder, blockValidatorHelper: blockHelper, heightInterval: BitcoinCore.heightInterval, targetTimespan: BitcoinCore.heightInterval * BitcoinCore.targetSpacing, maxTargetBits: BitcoinCore.maxTargetBits))
+            blockValidatorChain.add(blockValidator: LegacyTestNetDifficultyValidator(blockHelper: blockHelper, heightInterval: BitcoinCore.heightInterval, targetSpacing: BitcoinCore.targetSpacing, maxTargetBits: BitcoinCore.maxTargetBits))
+        }
+
+        blockValidatorSet.add(blockValidator: blockValidatorChain)
+
         let hodler = HodlerPlugin(addressConverter: bitcoinCoreBuilder.addressConverter, blockMedianTimeHelper: BlockMedianTimeHelper(storage: storage), publicKeyStorage: storage)
         
         let bitcoinCore = try bitcoinCoreBuilder
@@ -55,6 +74,7 @@ public class BitcoinKit: AbstractKit {
                 .set(peerSize: 10)
                 .set(syncMode: syncMode)
                 .set(storage: storage)
+                .set(blockValidator: blockValidatorSet)
                 .add(plugin: hodler)
                 .build()
 
@@ -63,18 +83,6 @@ public class BitcoinKit: AbstractKit {
         // extending BitcoinCore
 
         bitcoinCore.prepend(addressConverter: bech32AddressConverter)
-
-        let blockHelper = BlockValidatorHelper(storage: storage)
-        let difficultyEncoder = DifficultyEncoder()
-
-        switch networkType {
-        case .mainNet:
-            bitcoinCore.add(blockValidator: LegacyDifficultyAdjustmentValidator(encoder: difficultyEncoder, blockValidatorHelper: blockHelper, heightInterval: BitcoinCore.heightInterval, targetTimespan: BitcoinCore.heightInterval * BitcoinCore.targetSpacing, maxTargetBits: BitcoinCore.maxTargetBits))
-            bitcoinCore.add(blockValidator: BitsValidator())
-        case .regTest, .testNet:
-            bitcoinCore.add(blockValidator: LegacyDifficultyAdjustmentValidator(encoder: difficultyEncoder, blockValidatorHelper: blockHelper, heightInterval: BitcoinCore.heightInterval, targetTimespan: BitcoinCore.heightInterval * BitcoinCore.targetSpacing, maxTargetBits: BitcoinCore.maxTargetBits))
-            bitcoinCore.add(blockValidator: LegacyTestNetDifficultyValidator(blockHelper: blockHelper, heightInterval: BitcoinCore.heightInterval, targetSpacing: BitcoinCore.targetSpacing, maxTargetBits: BitcoinCore.maxTargetBits))
-        }
 
         switch bip {
         case .bip44:
